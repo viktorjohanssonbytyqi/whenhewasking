@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KKWWK 2.0 – Flashcards</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f0f7ff;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+#app {
+  width: 100%;
+  max-width: 680px;
+}
+#top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+#counter {
+  font-size: 13px;
+  color: #5a7fa8;
+}
+#reset-btn {
+  font-size: 13px;
+  color: #5a7fa8;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-decoration: underline;
+}
+#progress-bar {
+  height: 5px;
+  background: #c8dff5;
+  border-radius: 3px;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+}
+#progress-fill {
+  height: 100%;
+  background: #1a6bb5;
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+#card {
+  background: white;
+  border-radius: 16px;
+  border: 1.5px solid #c0d8f0;
+  padding: 2rem 1.75rem;
+  min-height: 240px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.25rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  user-select: none;
+}
+#card:hover {
+  border-color: #7ab4e0;
+  box-shadow: 0 2px 12px rgba(26,107,181,0.1);
+}
+#question {
+  font-size: 20px;
+  font-weight: 500;
+  color: #0a2540;
+  line-height: 1.55;
+}
+#answer-wrap {
+  border-top: 1.5px solid #c0d8f0;
+  padding-top: 1.25rem;
+  display: none;
+}
+#answer-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #1a6bb5;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.5rem;
+}
+#answer {
+  font-size: 17px;
+  color: #1a4a7a;
+  line-height: 1.65;
+}
+#hint {
+  text-align: center;
+  font-size: 13px;
+  color: #7aabda;
+  margin-top: 0.75rem;
+}
+#buttons {
+  display: flex;
+  gap: 12px;
+  margin-top: 1.25rem;
+}
+#buttons button {
+  flex: 1;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  border: 1.5px solid #c0d8f0;
+  background: white;
+  color: #1a6bb5;
+}
+#buttons button:hover { background: #e8f3fc; }
+#buttons button:active { transform: scale(0.98); }
+#btn-next {
+  background: #1a6bb5 !important;
+  color: white !important;
+  border-color: #1a6bb5 !important;
+}
+#btn-next:hover { background: #155a9a !important; }
+#done-msg {
+  text-align: center;
+  padding: 2rem;
+  font-size: 18px;
+  color: #1a4a7a;
+  display: none;
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top-bar">
+    <div id="counter">Laddar...</div>
+    <button id="reset-btn" onclick="resetQuiz()">Börja om</button>
+  </div>
+  <div id="progress-bar"><div id="progress-fill" style="width:0%"></div></div>
+  <div id="card" onclick="toggleAnswer()">
+    <div id="question">Laddar frågor...</div>
+    <div id="answer-wrap">
+      <div id="answer-label">Svar</div>
+      <div id="answer"></div>
+    </div>
+  </div>
+  <div id="hint">Tryck på kortet för att se svaret</div>
+  <div id="buttons">
+    <button id="btn-prev" onclick="prevQuestion()">← Föregående</button>
+    <button id="btn-next" onclick="nextQuestion()">Nästa fråga →</button>
+  </div>
+  <div id="done-msg">
+    <div style="font-size:48px;margin-bottom:1rem">🎉</div>
+    <div>Du har gått igenom alla frågor!</div>
+    <button onclick="resetQuiz()" style="margin-top:1.5rem;padding:0.75rem 2rem;background:#1a6bb5;color:white;border:none;border-radius:10px;font-size:15px;cursor:pointer;">Börja om</button>
+  </div>
+</div>
+
+<script>
+const allQA = [
+  { q: "Topp 5 i maratontabellen 2025 i rätt ordning, efter antal poäng och enligt SvFF", a: "MFF, Göteborg, AIK, Peking, Elfsborg" },
+  { q: "På vilken plats låg Helsingborg i maratontabellen 2025?", a: "7a" },
+  { q: "Vilket landslag representerade den fd Fulham och Nottingham Forest-spelaren Pajtim Kasami?", a: "Schweiz" },
+  { q: "Alexandre Pato kanske du kommer ihåg. Den brasilianske anfallaren fick sitt artistnamn från sin hemstad Pato Branco. Vad betyder Pato?", a: "Anka (Pato Branco betyder Vita ankan)" },
+  { q: "Konnässören kommer komma ihåg den rumänske anfallaren Adrian Mutu som spelade i flera stora klubbar. Mutu råkade knarka mer än en gång under sin karriär och fick två långa avstängningar. Med anledning av detta så valde EA Sports att inte använda Mutus namn i sina FIFA-spel, men skulle ändå ha med honom som spelare i Fiorentina. Vad döpte dom Adrian Mutu till i FIFA-spelen från 2009 och framåt?", a: "Adrien Murgu" },
+  { q: "Battle of the buffet eller pizza gate var en match mellan United och Arsenal 2004 som kulminerade med att en pizzaslice kastades på Sir Alex. Vem var det som kastade?", a: "Cesc Fabregas" },
+  { q: "Vilka fem danskar har spelat flest matcher i Premier League? (Nämn 3)", a: "1. Thomas Sörensen, 2. Christian Eriksen, 3. Peter Schmeichel, 4. Kasper Schmeichel, 5. Pierre-Emile Höjbjerg" },
+  { q: "Fem Italienare med flest mål i Premier League?", a: "1. Paulo Di Canio (66), 2. Gianfranco Zola (59), 3. Benito Carbone (35), 4. Fabrizio Ravanelli (25), 5. Graziano Pelle (23)" },
+  { q: "Premier Leagues skytteligavinnare genom tiderna (sen 92) har haft 14 olika nationaliteter, gissa rätt på minst hälften av dem. (kanske fler???)", a: "England, Trinidad&Tobago, Holland, Frankrike, Elfenbenskusten, Portugal, Argentina, Bulgarien, Uruguay, Egypten, Gabon, Senegal, Sydkorea, Norge" },
+  { q: "Vem hade rekordet med flest allsvenska matcher i december 2025?", a: "Andreas \"Ante\" Johansson (445 allsvenska matcher, framförallt i Halmstad)" },
+  { q: "2012 mötte Sverige Tyskland i en VM-kvalmatch och Sverige var på väg mot en storförlust när Mezut Özil gör 4-0 i början av andra halvlek. Sverige skulle dock komma att hämta upp underläget till 4-4 i vad som skulle bli känt som \"Bragden i Berlin\". Vilka 4 spelare gjorde målen? (Ska ha minst 3 rätt)", a: "Zlatan Ibrahimovic, Mikael Lustig, Johan Elmander och Rasmus Elm" },
+  { q: "Cantona meddelar att han går i pension, Roberto Carlos skruvar in en frispark med sensationell båge mot Frankrike och Kazakhstan byter huvudstad från Almaty till Astana. Vilket är året?", a: "1997" },
+  { q: "James Milner blev 2026 spelaren med flest Premier League-matcher under bältet. Vilken säsong debuterade han i Premier League?", a: "2003/2004" },
+  { q: "Milner har representerat 6 klubbar i Premier League under sin karriär. Nämn 5 av dessa.", a: "Brighton, Liverpool, Manchester City, Newcastle, Aston Villa, Leeds" },
+  { q: "Under VM 1990 skedde en mindre skandal i matchen mellan Nederländerna och Tyskland. Frank Riijkard och Rudi Völler blev bägge utvisade efter ett gräl, men vad föranledde detta gräl?", a: "Frank Riijkard hade spottat Rudi Völler i håret (fantastisk hockeyfrissa) i frustration efter att ha blivit varnad." },
+  { q: "Till vilket lag gick Alfonso Alves från Malmö FF?", a: "Herenveen" },
+  { q: "Vilket år förlorade MFF Europacupen mot Nottingham Forest?", a: "1979 (säsongen 78/79)" },
+  { q: "Vad heter den brasilianska målvakten som gjorde över 100 mål under sin proffskarriär?", a: "Rogerio Ceni" },
+  { q: "Joe Gomez har spelat mer än 150 matcher i Liverpooltröjan men ännu inte lyckats göra mål i en officiell match. Vilken är hans ursprungsklubb?", a: "Charlton Athletic" },
+  { q: "(Dec 2025) Vem är Napolis bästa målskytt genom tiderna i Serie A?", a: "Dries Mertens (113 mål på 295 matcher)" },
+  { q: "Vilken svensk har gjort flest mål i Serie A?", a: "Gunnar Nordahl (225 mål/291 matcher)" },
+  { q: "Vilket lag tillsammans med Real Madrid och FC Barcelona är en del av den trio av lag som aldrig blivit nedflyttade från den spanska högstadivisionen 'La liga' sedan starten 1929?", a: "Athletic Bilbao" },
+  { q: "Vilken spelare har representerat den oheliga trion IFK Göteborg, BK Häcken och Örgryte, samt hunnit med äventyr till bland annat Ajax och Malmö FF?", a: "Tobias Sana" },
+  { q: "Bandet Gasolin splittras, Argentina vinner VM på hemmaplan och Camp David-avtalet om fred i Mellanöstern signerades. Vilket är året?", a: "1978" },
+  { q: "Roberto Carlos spenderade merparten av sin karriär i Real Madrid. Han spelade dock för tre andra europeiska klubbar. Nämn två?", a: "Inter, Fenerbache, Anzhi Makhachkala" },
+  { q: "Denna spelaren har representerat bland annat Valencia, Roma, Aston Villa, West Ham, Stoke, Besiktas och Lyon. Vem?", a: "John Carew" },
+  { q: "Landskapet Dalarna är inte kända för sin glittrande fotboll kanske, men det finns ändå ett par lag som sparkat boll. Vad heter Borlänge-laget som numera mest spelar i Superettan - som faktiskt varit ute i Europa och mötte Inter 1988?", a: "Brage" },
+  { q: "Enda spelare som spelat för tre nationer i VM? Serbien, Serbien-Montenegro, Jugoslavien.", a: "Dejan Stankovic" },
+  { q: "I vilket land anordnades det första VM i fotboll för herrar?", a: "Uruguay" },
+  { q: "Vilket år spelades det första VM i fotboll för herrar?", a: "1930" },
+  { q: "Vilken är den enda tränaren som vunnit högstaligan i Europas fem största ligor? Och med vilka lag? Nämn alla lag.", a: "Ancelotti – Real Madrid, Milan, Chelsea, PSG, Bayern" },
+  { q: "Vilka ingick i Milans holländska trio som dominerade i Europa på slutet av 80-talet?", a: "Rijkard, Gullit och Van Basten" },
+  { q: "Vad heter den tidigare holländska koloni, där spelare som Seedorf, Gullit och Van Dijk har påbrå från?", a: "Suriname" },
+  { q: "Vad heter Valencias hemmaarena 2026?", a: "Nou Mestalla" },
+  { q: "Vad heter Athletic Bilbaos fantastiska hemmaarena?", a: "San Mames" },
+  { q: "Baskien är en spännande region som är uppdelad mellan Frankrike och Spanien. Vad heter den bukt som bland annat utgör Baskiens norra kust?", a: "Biscaya-bukten" },
+  { q: "Lettland har inte haft några större framgångar i fotboll men man har faktiskt deltagit i ett mästerskap. Vilket?", a: "EM 2004 i Portugal" },
+  { q: "Vad hette målvakten i Greklands guldlag 2004, med det granna håret?", a: "Nikopolidis" },
+  { q: "Vem gjorde matchens enda mål i finalmötet mellan Portugal och Grekland år 2004?", a: "Angelos Charisteas" },
+  { q: "Vilken säsong spelades den första matchen i Champions League/Europacupen och vem vann den säsongens upplaga?", a: "1955/1956 Real Madrid slår Reims med 4-3" },
+  { q: "Vad heter den engelska tränaren som styrde i Malmö FF stora delar av sjuttiotalet och som tog laget till en final i Europacupen?", a: "Bob Houghton" },
+  { q: "Roy Hodgson har tränat 4 allsvenska klubbar. Nämn 3.", a: "Halmstad BK, IK Oddevold, Örebro SK och Malmö FF" },
+  { q: "Vilken fotbollsspelare kallades för Atommyran?", a: "Sebastian Giovinco (la Formica atomica)" },
+  { q: "Vilka lag spelar i \"Paulista derbyt\"?", a: "Corinthians vs Palmeiras" },
+  { q: "Vilka spelar \"dom eviga fiendernas derby\"?", a: "Olympiacos vs Panathinaikos" },
+  { q: "Vilket land vann EM 1992 på ett dramatiskt sätt, efter att ha kvalat in som ersättare?", a: "Danmark – de ersatte Jugoslavien som uteslöts på grund av krig." },
+  { q: "Vilken spelare lämnade Borussia Dortmund för Bayern München 2013 och blev omedelbart hatad av BVB-fansen?", a: "Mario Götze" },
+  { q: "Vilket år vann IFK Göteborg sin första UEFA-cup och vilket lag mötte de i finalen?", a: "1982 – Hamburger SV" },
+  { q: "Hur många allsvenska titlar har Malmö FF vunnit, vi är i 2026.", a: "24 vackra guld" },
+  { q: "Vilket var det första svenska laget att nå gruppspelet i Champions League, och vilket storlag slog de ut i kvalet?", a: "Helsingborgs IF (säsongen 2000/01) – de slog ut Inter Milan" },
+  { q: "Vad heter Djurgårdens IF:s hemmaarena? (2026)", a: "3Arena – delas med Hammarby IF" },
+  { q: "Tre göteborgska allsvenskalag delar primär hemmaarena 2026. Vilken arena och vilka lag?", a: "Gamla Ullevi – IFK Göteborg, GAIS och Örgryte IS" },
+  { q: "Vad heter Mjällby AIFs hemmaarena 2026, och i vilken by ligger den?", a: "Strandvallen – ligger i Hällevik" },
+  { q: "Vad heter Halmstad BKs hemmaarena 2026?", a: "Örjans Vall" },
+  { q: "Vad heter Degerfors IFs hemmaarena 2026?", a: "Stora Valla" },
+  { q: "Vilket superettan-lag spelar sina hemmamatcher på Olympia 2026?", a: "Helsingborgs IF" },
+  { q: "Vilket lag har Jämtkraft Arena som hemmaplan 2026?", a: "Östersunds FK" },
+  { q: "Vilken sydafrikan med ett otroligt namn inledde målskyttet i VM 2010?", a: "Tshabalala" },
+  { q: "Vad hette laget som Pelé spelade för i USA på 70-talet?", a: "New York Cosmos" },
+  { q: "En mäktig vänsterfot, en bred bröstkorg och ett märkligt artistnamn - vad hette brassen som var en FIFA-favorit och spenderade några framgångsrika år i Zenit St Petersburg? (alltså artistnamnet)", a: "Hulk" },
+  { q: "Vilken Ligue 1-klubb gjorde Arsenals mittback William Saliba sin professionella debut för?", a: "Saint-Étienne" },
+  { q: "Pato var en brasiliansk talang som tog sig till Europa tidigt. Men vad hette den brasilianska talang vars artistnamn är besläktat med Patos som hindrades av flera skador? Spelaren vi letar efter var en offensiv mittfältare och var del av Santos framgångslag.", a: "Ganso - vilket översätts till Gåsen" },
+  { q: "Karabelyov spelar just nu i Malmö FF (2026). Vilken klubb anslöt bulgaren ifrån?", a: "FK Partizan från Belgrad" },
+  { q: "Vilken klubb lämnade Hugo Bolin Malmö FF för 2026?", a: "Borussia Mönchengladbach" },
+  { q: "Dubbelfråga. Vilken klubb lämnade Filip Helander MFF för 2015 och vilken klubb spelar han för i april 2026?", a: "Hellas Verona - BK Häcken" },
+  { q: "Spanien gick och vann VM 2010, men det var ett annat lag som lyckades gå obesegrade genom turneringen. Vilket?", a: "Nya Zeeland" },
+  { q: "Scott Parker gjorde sina fyra första landskamper när han tillhörde fyra olika klubbar, nämn tre av dem?", a: "Charlton, Chelsea, Newcastle, West Ham" },
+  { q: "Det finns två spelare i Premier League som har gjort mål på straff med både höger och vänster fot. Nämn en av dem?", a: "Bobby Zamora och Obafemi Martins" },
+  { q: "Det finns 13 spelare i Premier League som har gjort mer än 500 matcher men endast en av dessa har lyckats med konststycket att aldrig bli utvisad. Vem?", a: "Ryan Giggs (Flest matcher med 963 st)" },
+  { q: "Att få vinna en VM-final är få förunnat, att få vinna en VM-final iklädd i rött är ännu mer sällsynt. Vilket är det enda laget som vunnit en VM-final iklätt rött?", a: "England (1966)" },
+  { q: "Chelsea och Atletico Madrid möttes i en Champions League match 2014, matchen slutade 0-0 och när matchen var slut så hade 3 Chelsea-målvakter hållt nollan. Vilka tre?", a: "Petr Cech startade för Chelsea men byttes av mot Mark Schwarzer. I Atletico-målet stod Courtois - på lån från Chelsea." },
+  { q: "Inom hela den brittiska proffsfotbollen finns det bara ett lag som har ett \"J\" med i sitt namn, vilket lag?", a: "St Johnstone (Skottska andraligan)" },
+  { q: "Vinter-OS i Nagano arrangeras, Denilson blir världens dyraste fotbollsspelare när han går till Real Betis och Google grundas. Vilket är året?", a: "1998" },
+  { q: "Sverige förbjuder användandet av narkotika, Nederländerna vinner EM och bakmaskinen är årets julklapp. Vilket är året?", a: "1988" },
+  { q: "VAR är ett kontroversiellt ämne inom fotbollen, oavsett om man älskar eller hatar det så har de flesta en åsikt om det. Men vad står VAR för?", a: "Video Assistant Referee" },
+  { q: "Patrick Schick och Cristiano Ronaldo gjorde under EM 2020 vardera fem mål, men endast en av dem tilldelades priset \"turneringens bästa målsskytt\". Vem av dem fick priset och varför?", a: "Cristiano Ronaldo, han hade fler assist (1)." },
+  { q: "I en liten centraleuropeisk stad med ca 23 000 invånare ligger UEFA's huvudkontor. I vilken stad?", a: "Nyon, Schweiz" },
+  { q: "Med 282 framträdanden, 26 mål och 27 assist är detta svensken som gjort flest matcher i Premier League. Vem är han?", a: "Sebastian Larsson" },
+  { q: "Royal League var ett mörkt kapitel i modern fotbollshistoria. Det lanserades som ett vinter-Champions League i skandinavien men blev ett kapitalt misslyckande. Mellan vilka år spelades Royal League?", a: "2004 och 2007" },
+  { q: "Argentina är etta på Copa America-tronen med sina 16 titlar, men vilken nation har näst flest titlar med 15 segrar i Copa America?", a: "Uruguay" },
+  { q: "Vem vann den första Europa Conference League-finalen som spelades säsongen 2021/22?", a: "Roma (slog Feyenoord i finalen med 1-0)" },
+  { q: "Vilken är den enda klubben som vunnit Champions League, Europa League och Conference League?", a: "Chelsea" },
+  { q: "Med 123 gula kort är han den mest varnade spelaren i Premier Leagues historia. Vem har fått syna ostaskivan flest gånger?", a: "Gareth Barry" },
+  { q: "Vilka fyra managers i Premier League har vunnit månades manager flest gånger?", a: "Sir Alex Ferguson (27), Arsene Wenger (15), Pep Guardiola (11), David Moyes (11)" },
+  { q: "Kevin Keegan vann två Ballon D'Or när han spelade för en tysk klubb, vilken?", a: "Hamburg" },
+  { q: "Vem blev världens dyraste försvare 2019?", a: "Harry Maguire" },
+  { q: "Vem är den dyraste målvakten i fotbollshistorien? (Rätt uttal krävs)", a: "Kepa Arrizabalaga (2018)" },
+  { q: "Vem är den dyraste afrikanske spelaren någonsin?", a: "Nicolas Pepe (2019)" },
+  { q: "Jag har spelat bland annat för St Pauli, Swansea, Coventry och Sporting Lissabon, vem är jag?", a: "Viktor Gyökeres" },
+  { q: "Denna kuststad i England är (ö)känt bland annat för att vara \"the gay capital of the uk\" och sitt lag i Premier League. Vilken är staden?", a: "Brighton" },
+  { q: "Skrällen i Ligue 1 säsongen 2011/12 nådde inte riktigt Leicester-nivåer men det var en oväntad vinnare. Laget som vann innehöll fina fina Olivier Giroud, Younes Belhanda och Remy Cabella. Vilket lag var det?", a: "Montpellier" },
+  { q: "Buya Turay spelade för Malmö en sväng. Vilket land kommer han ifrån och vad är landet huvudstad?", a: "Sierra Leone, Freetown" },
+  { q: "Stéphane Sessègnon var en offensiv mitt som spelade i bland annat PSG, Sunderland och West Brom. Vilket land kommer han ifrån och vad är landet huvudstad?", a: "Benin, Porto-Novo" },
+  { q: "Pierre-Emerick Aubameyang har spelat i en hel drös av klubbar. Men vilket land kommer han ifrån och vad är landet huvudstad?", a: "Gabon, Libreville" },
+  { q: "George Weah är en guldbollsvinnande fotbollsspelare och har även hunnit med att vara president. Från vilket land kommer George Weah?", a: "Liberia" },
+  { q: "Edin Džeko – åldermannen från Bosnien med ett pyttelitet huvud (för att vara bosnier) men många mål under bältet. Vad är Bosniens huvudstad?", a: "Sarajevo" },
+  { q: "Kommer ni ihåg Real Madrids fantastiske målvakt Navas? Han har en meritlista som få andra målvakter kan mäta sig med. Vad heter Navas och vilket land kommer han ifrån?", a: "Keylor - Costa Rica. Fullt namn \"Keilor Antonio Navas Gamboa\"" },
+  { q: "Henrikh Mkhitaryan - man blir aldrig riktigt klok på honom. Är han bra eller inte? Skitsamma - svara på den här frågan istället - från vilket land kommer Mkhitaryan och vad heter det landets huvudstad?", a: "Armenien, Jerevan" },
+  { q: "Vilket företag sponsrar Ligue 1 i Frankrike sedan 2024?", a: "McDonald's" },
+  { q: "Vad hette Pumas motsvarighet till Adidas fotbollssko \"Copa Mundial\"?", a: "Puma King" },
+  { q: "Maradona älskade att åka skidor i det soliga Neapel och bjöds ofta in till fester av det lokala maffia-nätverket. Vad brukar maffian kallas i den här regionen? Det finns även en TV-serie och en film döpt efter denna brottsliga organisation.", a: "Camorra" },
+  { q: "Vincent Kompany leder 2026 Bayern München och gör smärre succée. Men vi ska fokusera på en annan Kompany, Pierre - hans far - som har ett lite speciellt jobb hemma i Belgien. Vad jobbar Kompanys far med?", a: "Han sitter i Bryssels motsvarighet till kommunfullmäktige." },
+  { q: "Vad är Peking-legendaren Christoffer Nymans smeknamn?", a: "Totte" },
+  { q: "Milan vinner sin tredje CL-buckla, Hillsborough-katastrofen inträffar och Berlin-muren faller - vilket är året?", a: "1989" },
+  { q: "Himmelska Fridens torg-protesten, Baltländerna förklarar sig självständiga från Sovjet och Gareth Bale föds i juli, vilket är året?", a: "1989" },
+  { q: "Vilket år gör Österlen den sensationella floppvärvningen Freddy Adu?", a: "Oktober 2020. Tränaren beskriver hans insatser som \"Det han presterade är på division 5-nivå\"" },
+  { q: "Landon Donovan är kanske mest känd för sina insatser i LA Galaxy, men han har representerat 3 europeiska klubbar. Nämn 2!", a: "Leverkusen, Bayern München och Everton" },
+  { q: "Dani Alves gjorde sig känd som världens kanske bästa högerback i Barcelona. Han har spelat i 3 andra europeiska klubbar. Nämn 2!", a: "PSG, Sevilla och Juventus" },
+  { q: "Östers IF vinner sitt senaste SM-guld, dåvarande prins Charles gifter sig med prinsessan Diana och Bob Marley dör 36 år gammal. Vilket är året?", a: "1981" },
+  { q: "Estadio Daniel Alcides Carrion är världens högst belägna fotbollsarena med 4.338 meter över havet och är hem åt fotbollslaget Union Minas, i vilket land hittar vi arenan?", a: "Peru" },
+  { q: "Hur stor publikkapacitet har Strawberry Arena? (Rätt svar +/- 5000)", a: "50.000" },
+  { q: "Rederiet har premiär på SVT, EU grundas och en ny regel i fotboll införs som innebär att målvakten inte får ta upp bollen med händer vid bakåtpassningar. Vilket är året?", a: "1992" },
+  { q: "Saddam Hussein tillfångatas av amerikanska styrkor i Irak, Pavel Nedved vinner Ballon d'Or och Sveriges damer tar silver i VM i USA. Vilket är året?", a: "2003" },
+  { q: "Jag har spelat bland annat för Manchester City, Hertha Berlin, Bayern Munchen, Salernitana och Lyon. Vem är jag?", a: "Jerome Boateng" },
+  { q: "Christian Vieri är en profilstark anfallare som spelade många matcher för Italien, han hade dock en bror som spelade för ett annat landslag. Vilket?", a: "Australien (Max Vieri, 6 landskamper 2004/2005)" },
+  { q: "Mazinho var en brasiliansk defensiv mittfältare som var med och vann bland annat VM 1994. Han har två väldigt kända söner som dock spelade för två Olika landslag. Vad heter dem och vilka landslag?", a: "Rafinha (Brasilien) och Thiago Alcantara (Spanien)" },
+  { q: "Cristiano Ronaldo (141) och Lionel Messi (129) har gjort flest mål någonsin i Champions League, men vem är näst på listan med 107 mål?", a: "Robert Lewandowski" },
+  { q: "Vem är mesta mästarna i AFCON med sina 7 segrar?", a: "Egypten" },
+  { q: "Jag har tränat dessa lag i följande ordning: Tyskland, Bayern Munchen, USA, Hertha Berlin, Sydkorea. Vem är jag?", a: "Jürgen Klinsmann" },
+  { q: "Vilken spelare är meste målskytt i Manchester-derbyna med 11 mål?", a: "Wayne Rooney" },
+  { q: "Jag har varit kapten för både Arsenal och Tottenham, spelat i minst fyra north London derby för respektive lag och jag har minst en ligatitel. Vem är jag?", a: "Sol Campbell" },
+  { q: "El Clasico vet du säkert vem som spelar, men vilka lag möter varandra i El Superclasico?", a: "River Plate och Boca Juniors" },
+  { q: "Jag är en anfallare som anslöt till Premier League från Serie A, jag har vunnit titeln i PL och gjorde över 20 mål i Premier League men bara gjort en assist. Assisten är dock till ett av de mest profilstarka målen i Premier Leagues historia. Vem är jag?", a: "Mario Balotelli (assist till AGUEEEEEROOOOOOO-målet som avgjorde titeln till City)" },
+  { q: "Jag har gjort mer än 150 mål i Bundesliga och spelat i två VM-finaler. Jag har spelat för tre Olika klubbar i Bundesliga men dessutom hunnit med utflykter till både Fiorentina och Besiktas. Vem är jag?", a: "Mario Gomez" },
+  { q: "Nämn minst hälften av spelarna (6) som startade för Barcelona när Lionel Messi gjorde sin debut med ett inhopp mot Espanyol 2004.", a: "Valdes - Belletti, Oleguer, Puyol, Van Bronckhorst - Rafa Marquez, Deco, Xavi - Ronaldinho, Henke Larsson, Eto'o" },
+  { q: "Utöver Sergio Ramos finns det två spelare som också blivit utvisade 4 gånger i Champions League. Dessa spelare har båda representerat Ajax, Milan, Inter och Juventus. Vilka är det?", a: "Zlatan och Edgar Davids" },
+  { q: "2022 vann Argentina VM men de gick inte obesegrade genom turneringen. Vem förlorade de mot och vad blev resultatet?", a: "2-1 mot Saudiarabien" },
+  { q: "CFR Cluj kommer från vilket land?", a: "Rumänien" },
+  { q: "Usain Bolt slår sitt första världsrekord, Robinho tror att han går till Manchester United men går egentligen till Manchester City och bitcoin ser dagens ljus. Vilket år?", a: "2008" },
+  { q: "2017 skjuts för första gången en fotbollströja upp i rymden. Tröjan som sköts upp var tröjan från denne spelares avskedsmatch samma år. Vilken spelare tillhörde tröjan?", a: "Francesco Totti" },
+  { q: "Denna ligan innehåller endast 10 lag där samtliga möter varandra 4 gånger. Lagen kan heta exempelvis Flora, Nomme United eller Vaprus. Vilket land tillhör ligan?", a: "Estland (Meistriliiga)" },
+  { q: "Trots sina ungefärliga 1,4 miljarder invånare har Kina haft svårt att producera högkvalitativa fotbollsspelare. Endast 6 kineser har gjort minst en match vardera. Nämn en?", a: "Sun Jihai (Man city), Li Tie (Everton), Li Weifeng (Everton), Zheng Zhi (Charlton), Dong Fangzhuo (Manchester United), Nico Yennaris (Arsenal)" },
+  { q: "Vilken målvakt har med sina 3 mål gjort flest mål i Champions League?", a: "Hans-Jörg Butt" },
+  { q: "Vilket är det enda landlåsta landet som stått värd för ett VM?", a: "Schweiz (1954)" },
+  { q: "Vilken spelare har gjort flest självmål (10 stycken) i Premier Leagues historia?", a: "Richard Dunne" },
+  { q: "1994 åkte Colombia ur VM efter ett självmål mot USA. Spelaren, med smeknamnet \"fotbollens gentleman\", som gjorde självmålet delar efternamn med en viss känd drogbaron från Colombia, men vad hette han i förnamn?", a: "Andres" },
+  { q: "Skytteligan i VM 1994 hade två spelare med 6 mål vardera i topp, nämn en av dem?", a: "Oleg Salenko/Hristo Stoichkov" },
+  { q: "Vem var Sveriges bästa målskytt i VM 1994 med 5 mål?", a: "Kennet Andersson" },
+  { q: "Jag blev krönt till VMs bästa spelare 2018, vem är jag?", a: "Luka Modric" },
+  { q: "1982 var första VM:et som bäste spelare utsågs, vilken nation med 3 utmärkelser har vunnit priset flest gånger?", a: "Argentina - Maradona 1986 och Messi 2014 samt 2022" },
+  { q: "Jag har spelat bland annat för Rangers, Feyenoord, Arsenal och Barcelona. Vem är jag?", a: "Giovanni van Bronckhorst" },
+  { q: "Jag har spelat bland annat för Real Madrid, Paris Saint Germain, Manchester United, Roma och Marseille. Vem är jag?", a: "Gabriel Heinze" },
+  { q: "Svenska landslaget har vunnit guld i en turnering, i vilken turnering och när?", a: "OS-guld 1948" },
+  { q: "Vilket var första europamästerskapet som Sverige deltog i?", a: "I Sverige 1992" },
+  { q: "En tsunami tar kål på 224 000 människor, Milan Baros gör succé i EM och Facebook lanseras, vilket är året?", a: "2004" },
+  { q: "Den runda bollen som vi alla sparkat på åtskilliga gånger har antagligen producerats i detta land där majoriteten av fotbollar produceras, vilket land?", a: "Pakistan" },
+  { q: "Följande fråga har du 30 sekunder på dig att svara på efter frågan lästs: Nämn samtliga 8 länder som någon gång vunnit fotbolls-VM?", a: "Brasilien, Tyskland, Italien, Argentina, Frankrike, Uruguay, England, Spanien" },
+  { q: "Följande fråga har du 30 sekunder på dig att svara på efter frågan lästs: Nämn minst hälften av Premier League arenorna säsongen 25/26?", a: "Amex Stadium (Brighton), Anfield (Liverpool), City Ground (Nottingham), Craven Cottage (Fulham), Elland Road (Leeds), Emirates Stadium (Arsenal), Etihad (Man city), GTECH Community Stadium (Brentford), Hill Dickinson Stadium (Everton), London Stadium (west ham), Molineux (Wolves), Old Trafford (Man United), Selhurst Park (Crystal Palace), St James Park (Newcastle), Stadium of Light (Sunderland), Stamford Bridge (Chelsea), Tottenham Hotspur Stadium, Turf Moor (Burnley), Villa Park (Aston Villa), Vitality Stadium (Bournemouth)" },
+  { q: "Följande fråga har du 30 sekunder på dig att svara på efter frågan lästs: Nämn minst 5 arenor från Serie A säsongen 25/26?", a: "Giuseppe Meazza (Inter, Milan), Olympico (Roma, Lazio), Diego Armando Maradona (Napoli), Artemio Franchi (Fiorentina), Allianz Stadium (Juve), Marcantonio Bentegodi (Verona), Stadio Renato Dall'Ara (Bologna), Luigi Ferraris (Genoa), Olimpico Grande Torino, Bluenergy Stadium (Udinese), New Balance Arena (Atalanta), Ennio Tardini (Parma), Mapei Stadium (Sassuolo), Unipol Domus (Cagliari), Cetilar Arena (Pisa), Giuseppe Sinigaglia (Como)" },
+  { q: "Följande fråga har du 30 sekunder på dig att svara på efter frågan lästs: Nämn minst 5 arenor från La liga säsongen 25/26?", a: "Santiago Bernabeu, Spotify Nou Camp, Riyadh Air Metropolitano (Atl. Madrid), La Cartuja (Betis), San Mames (Bilbao), Mestalla (Valencia), Ramon Sanches-Pizjuan (Sevilla), Anoeta (Sociedad), RCDE Stadium (Espanyol), El Sadar (Osasuna), La Ceramica (Villarreal), Abanca Balaidos (Celta Vigo), Coliseum (Getafe), Montilivi (Girona), Estadio de Vallecas (Rayo Vallecano)" },
+  { q: "Med sina 4 titlar är detta laget som vunnit asiatiska Champions League flest gånger, vilket lag?", a: "Al-Hilal" },
+  { q: "Detta argentinska lag är mesta mästarna i Copa Libertadores med 7 segrar, vilket lag?", a: "Independiente" },
+  { q: "Följande fråga har du 30 sekunder på dig att svara på efter frågan lästs: Nämn 5 av länderna som är med i CONMEBOL?", a: "Argentina, Bolivia, Brasilien, Chile, Colombia, Ecuador, Paraguay, Peru, Uruguay, Venezuela" },
+  { q: "Vem spelar på Estadio da Luz?", a: "Benfica" },
+  { q: "Om du ska spela bortamatch på De Kuip, vem möter du då?", a: "Feyenoord" },
+  { q: "Vem med sina 10 segrar har vunnit Gold Cup flest gånger?", a: "Mexiko" },
+  { q: "När allsvenskan kör igång säsongen 2026 är denna spelare i MFFs trupp den som varit i laget längst tid, vem?", a: "Johan Dahlin" },
+  { q: "Om du spelar i Jupiler Pro League, i vilket land spelar du då?", a: "Belgien" },
+  { q: "Det finns endast två personer som har gjort minst 100 landskamper som både spelare och tränare. Nämn en av dem?", a: "Morten Olsen och Didier Deschamps" },
+  { q: "Vilket land inom UEFA är geografiskt längst västerut?", a: "Island" },
+  { q: "Charles III vandrar runt i hallarna av Buckingham Palace en lördag när han plötsligt inser att klockan närmar sig 15.00. Vilken arena beger han sig mot som ligger närmst Buckingham Palace?", a: "Stamford Bridge" },
+  { q: "Vilket land inom UEFA är geografiskt längst söderut?", a: "Israel" },
+  { q: "Med lag som CSKA 1948, Lokomotiv Plovdiv och Cherno More är vi i detta land?", a: "Bulgarien" },
+  { q: "Jag har gjort 57 landskamper för Belgien, spelat för bland annat Schalke 04, Hamburg och Man City. Vem är jag?", a: "Emile Mpenza" },
+  { q: "Om du vunnit Allsvenskan innan 2000 lyfte du von Rosens pokal. Vad heter vandringspriset som tilldelas svenska mästarna i fotboll idag?", a: "Lennart Johanssons Pokal" },
+  { q: "Sedan 1995 är det bara en spelare i Allsvenskan som vunnit skytteligan två gånger, vem?", a: "Niklas Skoog (1995 och 2003)" },
+  { q: "IFK Göteborg har 18 segrar i Allsvenskan, men hur många gånger i rad har de vunnit som mest?", a: "4 (1993-1996)" },
+  { q: "2lax9 tatuerade Martin Mutumba in två dagar före avgörandet när AIK vann allsvenskan, Mutumba gjorde även 7 landskamper. Men för vilket land?", a: "Uganda" },
+  { q: "Vilket år grundades Allsvenskan?", a: "1924" },
+  { q: "Vilket lag har blivit italienska mästare flest gånger?", a: "Juventus" },
+  { q: "Vilket lag i Italien går under smeknamnet \"de flygande åsnorna\"?", a: "Chievo" },
+  { q: "Vilken spelare har gjort flest matcher någonsin i Serie A?", a: "Gianluigi Buffon" },
+  { q: "Vem var tränare för Barcelona säsongen 12/13 när de vann La liga med sina 100 poäng?", a: "Tito Villanova" },
+  { q: "Terrorattacken på Charlie Hebdo-redaktionen skakar Paris, IFK Norrkoping vinner SM-guld och Prins Carl Philip gifter sig med Sofia Hellqvist. Vilket är året?", a: "2015" },
+  { q: "Fåret Dolly visas upp som världens första klonade däggdjur, Sverige inför 18-årsgräns för inköp av tobaksvaror och Borussia Dortmund vinner sin hittills enda Champions League-titel. Vilket är året?", a: "1997" },
+  { q: "I vilket land spelar klubblaget Penarol?", a: "Uruguay" },
+  { q: "Taha Ali har (våren 2026) gjort en landskamp för Svenska fotbollslandslaget, men han har även gjort 6 landskamper för, ja vadå?", a: "Svenska futsallandslaget" },
+  { q: "Det finns bara en spelare som har gjort mål i de tre senaste EM- och VM-turneringarna, vem?", a: "Xerdan Shaqiri" },
+  { q: "Sedan 1982 har två lag alltid haft minst en spelare var representerad i en VM-final. Nämn ett av lagen?", a: "Inter och Bayern Munchen" },
+  { q: "Även om Malmös nya tränare Miguel Angel Ramirez inte direkt kan klassas som en klubbhora så har han varit runt en del. Nämn en av hans tidigare klubbar han har varit tränare för?", a: "Independiente della Valle, Sporting Gijon, Charlotte, Internacional, Zaragoza, Al-Wakrah" },
+  { q: "Razak Omotoyossi blev delad skytteligavinnare 2007 med endast 14 gjorda mål. Vilken klubb tillhörde han och vilket landslag spelade han för?", a: "Helsingborg och Benin" },
+  { q: "Jag har spelat bland annat för Ajax, Werder Bremen, Racing Santander och West Brom. Vem är jag?", a: "Markus Rosenberg" },
+  { q: "Palindrom är något som blir samma sak fram- som baklänges, nämn en fotbollsspelare vars efternamn är ett palindrom?", a: "Ex: Ekitike, Oddo, Eze, Salas, Ojo, Kabak (andra namn godkänns vid kontroll)" },
+  { q: "Det finns 7 länder i världen som slutar på -stan, nämn 5 av dem?", a: "Afghanistan, Pakistan, Uzbekistan, Turkmenistan, Kyrgistan, Tadzjikistan, Kazakstan" },
+  { q: "Carlo Ancelottis smeknamn i Spanien är \"Don Carlo\". Floden Donau rinner genom 10 länder och 4 huvudstäder, nämn två av huvudstäderna som Donau passerar?", a: "Budapest, Wien, Bratislava, Belgrad" },
+  { q: "Det finns däremot endast en flagga i världen som varken innehåller vitt, rött eller blått. Vilket lands flagga?", a: "Jamaica" },
+  { q: "Brasilien har vunnit VM 5 gånger, men vilka var åren de vann?", a: "1958, 1962, 1970, 1994 och 2002" },
+  { q: "Det finns två spelare som har gjort mål i varenda matchminut, vilka spelare?", a: "Cristiano Ronaldo och Zlatan" },
+  { q: "Vilken spelare har blivit utbytt flest gånger i Premier Leagues historia?", a: "Ryan Giggs" },
+  { q: "Vem har gjort det snabbaste hat tricket i Premier Leagues historia?", a: "Sadio Mane, 2 min 56 sek 2015 (Southampton vs. Aston Villa)" },
+  { q: "Rekordet för röda kort i Premier League är 8 stycken och det är tre spelare som delar på det rekordet. Nämn en av dem?", a: "Patrick Vieira, Richard Dunne, Duncan Ferguson" },
+  { q: "Hur många lag var det i Premier League under dess första säsong?", a: "22" },
+  { q: "Två engelska spelare har vunnit Guldbollen i VM, vilka?", a: "Gary Lineker (1986) och Harry Kane (2018)" },
+  { q: "Vilken före detta Tottenham och Chelsea-tränare har tävlat i Dakar rallyt?", a: "Andre Villas-Boas" },
+  { q: "Vilket lag var det första från Storbrittanien att vinna Champions League föregångare Europacupen?", a: "Celtic (1966/67)" },
+  { q: "Vem har gjort flest mål i en och samma EM-turnering?", a: "Michel Platini (9 mål 1984)" },
+  { q: "Bara en person har vunnit EM som både spelare och tränare, kan du vem det är?", a: "Berti Vogts (Spelare Västtyskland 1972 och tränare Tyskland 1996)" },
+  { q: "Den här spelaren är med sina 365 mål den bästa målskytten i Bundesligas historia, vem är det?", a: "Gerd Muller" },
+  { q: "Den objektivt sett bästa tränaren någonsin Jürgen Klopp har utöver sitt Dortmund-jobb tränat en annan klubb i Bundesliga, vilken?", a: "Mainz" },
+  { q: "Tre tyska lag har vunnit Champions League/Europacupen - kan du nämna alla tre?", a: "Bayern Munchen, Dortmund och Hamburg" },
+  { q: "Jag har spelat två VM-finaler och via min klubbkarriär har jag spelat i länder som Brasilien, Italien, Angola, Spanien, Grekland och Uzbekistan. Vem är jag?", a: "Rivaldo" },
+  { q: "Golden Goal-regeln har varit aktiv under två VM, 1998 och 2002. Fyra spelare hade äran att få avgöra en match med ett gyllene mål, nämn två av dem?", a: "Laurent Blanc mot Paraguay 1998, Henri Camara mot Sverige 2002, Ahn Junghwan mot Italien 2002 och Ilhan Mansiz mot Senegal 2002" },
+  { q: "Jag har spelat i Conference, League two, League One, Championship, Premier League, UEFA-cupen, Champions League och VM. Vem är jag?", a: "Steve Finnan" },
+  { q: "Manchester United bär som alla känner till röda tröjor men det fanns en tid innan det då de bar andra färger. Vilka två färger hade de då?", a: "Grönt och Guld" },
+  { q: "Marlon Brando, Marilyn Monroe och James Dean i all ära men vilket lag är känt som FC Hollywood?", a: "Bayern Munchen" },
+  { q: "Sir Arthur Conan Doyle var inte bara författare till Sherlock Holmes, han grundade även en fotbollsklubb och var målvakt i detta lag. Vilket är laget?", a: "Portsmouth" },
+  { q: "Mittlinjen på arenan som kallas Zerao i Brasilien går exakt längs ekvatorn. Utöver Brasilien finns det 10 andra länder som ekvatorn går igenom, nämn 4?", a: "Colombia, Ecuador, Kongo-Kinshasa, Gabon, Indonesien, Kongo-Brazzaville, Kenya, Sao Tome and Principe, Somalia, Uganda" },
+  { q: "När Island nådde kvartsfinal i EM 2016 uppskattades det att ungefär 10% av landets befolkning tog sig till Frankrike för att stötta laget. Hur många var det som reste till Frankrike från Island?", a: "35 000 (+/- 5000 godkänns)" },
+  { q: "Sedan 1986 är det endast Celtic och Glasgow Rangers som har vunnit skottska Premier League, men vem var det som vann 1985?", a: "Aberdeen" },
+  { q: "Det finns sju klubbar i världen som samlat på sig minst 100 titlar vardera, du ska nämna fyra av dem?", a: "Al Ahly (127), Celtic (120), Rangers (118), Linfield (117), Nacional (105), Penarol (103), Real Madrid (103), Barcelona (101)" },
+  { q: "Nike var en gudinna inom den grekiska mytologin. Men vad var Nike gudinna över?", a: "Segern" },
+  { q: "Om du hör Three Little Birds av Bob Marley and the Wailers spelas i halvtid, på vilken arena är du?", a: "Johan Cruyff Arena i Amsterdam" },
+  { q: "Vad är namnet på ligan som innehåller lag som Ajax, PSV och Twente?", a: "Eredivisie" },
+  { q: "\"The Eternal Derby\" är ett av europas absolut hetaste derbyn, vilka lag är det som spelar?", a: "Röda Stjärnan - Partizan" },
+  { q: "Följande fråga har du 30 sekunder på dig att svara på efter frågan lästs: Det finns 15 lag i MLS, du ska räkna upp minst 7?", a: "Nashville, Inter Miami, Chicago Fire, Toronto, New York City, Charlotte, New York RB, New England, DC United, Cincinnati, Montreal, Columbus Crew, Atlanta United, Orlando City och Philadelphia Union" },
+  { q: "Sedan 1966 är det bara en spelare som har gått direkt från Real Madrid till Barcelona, vem?", a: "Luis Enrique - 1996" },
+  { q: "Vad heter fotbollsklubben som Iniesta avslutade sin karriär i? Det finns en köttig koppling.", a: "Vissel Kobe" },
+  { q: "Andrés Iniesta kommer inte bli ihågkommen för hans fantastiska hårsvall, men kanske för hans avgörande mål i en final som gav Spanien en efterlängtad titel. Vilken final gjorde Iniesta matchens enda mål i? Ni ska svara på turnering, år och vem Spanien mötte.", a: "VM-finalen 2010 – Spanien mot Nederländerna" },
+  { q: "I vilken färg spelar Irak när de har på sina hemmaställ?", a: "Grön" },
+  { q: "Indonesiens fotbollslandslag har ingen imponerande meritlista, trots att fotboll är den mest populära sporten i landet. Det finns dock en annan sport där de skördat stora framgångar – med 20 OS-medaljer. Vilken sport?", a: "Badminton" },
+  { q: "Vilken artist eller grupp gjorde Sveriges officiella mästerskapslåt till EM 2000?", a: "E-Type med Campione 2000" },
+  { q: "Att vi grävde guld i USA känner hela Sverige till - men vad hette gruppen som gjorde den officiella mästerskapslåten?", a: "GES" },
+  { q: "Nacka Skoglund är en Bajen-legend som ibland kallas för klubbens största genom tiderna trots knappt 100 matcher och 29 mål för klubben - Vilken klubb i Italien spelade Nacka för mellan 1950-1959 och gjorde stort avtryck?", a: "Inter" },
+  { q: "Att Sergio Ramos försöker bli musikartist är pinsamt för hela fotbollsvärlden. I Sverige har vi haft också haft en fotbollsspelare som spelat in musik - nämligen det som anses vara den svenska mästerskapslåten till hemma VM 1958. Vem var den svenska fotbollsspelaren som gjorde en kort kometkarriär som artist och vilken är låten?", a: "Nacka Skoglund med \"Vi hänger med\"" },
+  { q: "Glenn Strömberg är numera mest känd som expertkommentator på Viaplay och synonym med Champions League-kvällar för nittiotalister. Men han är också en gammal fotbollsspelare med fina meriter - nämn 2 av dom 3 klubbarna som Glenn Strömberg representerade i sin karriär?", a: "IFK Göteborg, Benfica och Atalanta" },
+  { q: "Sergio Agüero är känd för ett av Premier Leagues mest ikoniska mål. Mot vilket lag gjorde han det berömda 93:20-målet som gav City titeln 2012?", a: "QPR" },
+  { q: "Lionel Messi tillbringade hela sin ungdomstid i Barcelona efter att ha lämnat Argentina som barn. Vilken stad kommer han ifrån?", a: "Rosario" },
+  { q: "Vad betyder \"Die Mannschaft\" på svenska?", a: "Laget" },
+  { q: "När Berlinmuren föll 1989 slogs de två tyska fotbollsligorna ihop. Två östtyska lag fick direktplatser i Bundesliga säsongen 1991/92 — nämn ett av dem.", a: "Hansa Rostock eller Dynamo Dresden" },
+  { q: "Maradonas \"Hand of God\"-mål 1986 mot England är ett av fotbollshistoriens mest omtalade mål. Många menar att målet var en hämnd för något som hänt mellan de två länderna bara fyra år tidigare. Vad hade hänt?", a: "Falklandskriget 1982 — Argentina och Storbritannien var i krig om Falklandsöarna" },
+  { q: "Reinfeldt gjorde en platt insats som förbundsordförande för svenska fotbollsförbundet, antagligen på grund av hans dåliga smak. Vilket lag håller Reinfeldt på i Allsvenskan?", a: "Djurgårdens IF" },
+  { q: "Yatzy, Hockey och Brännboll - där är Djurgården bra - I Malmö spelar vi fotboll och är Sveriges bästa lag! Hur många SM-guld har Djurgården i hockey?", a: "16" },
+  { q: "Vem är den enda spelaren som vunnit CL två år i rad med olika klubbar?", a: "Eto'o (2009 Barca, 2010 Inter)" },
+  { q: "Det var Italiens senaste VM-målskytt?", a: "Balotelli" },
+  { q: "Det tog Balotelli 5 år av professionell fotboll innan han missade sin första straff. Vilken målvakt räddade hans första straff?", a: "Pepe Reina" },
+  { q: "Italien har inte kvalificerat till ett VM sedan 2014, vilka är de tre senaste länderna att slå ut Italien i ett VM-kval?", a: "Sverige, Nordmakedonien, Bosnien" },
+  { q: "Verati är en av Italiens viktigaste mittfältare genom tiderna men han har aldrig spelat i Serie A, vilken klubb slog han igenom i?", a: "Pescara" },
+  { q: "Juve har flest ligatitlar, sen kommer Inter och därefter Milan. Vem är på fjärde plats?", a: "Genoa på 9" },
+  { q: "Sedan säsongen 01/02 har Inter, Milan, Juve och Napoli turats om att kamma hem Scudetton. Vem vann 00/01?", a: "Roma" },
+  { q: "VM 2014 startade Nederländerna lite av en trend efter att de i kvartsfinalen bytte ut sin målvakt inför straffsläggningen, vem var straffspecialisten som byttes in?", a: "Krul" },
+  { q: "Vem var den meme-kompatibla dansande italienaren som byttes in i 120:e minuten för att slå en straff i EM 2016 mot Tyskland i kvartsfinalen?", a: "Zaza" },
+  { q: "Vilken målvakt har räddat flest straffar sedan millennieskiftet? (I topp 5 ligorna/landslag)", a: "Handanovic (38)" },
+  { q: "Amadeus Sögaard etablerade sig som en stabil allsvensk försvarare när Bromapojkarna tog sig upp till allsvenskan 2023, men vem är hans föräldrar?", a: "Carola och Rune" },
+  { q: "Den europeiska supporterkulturen har nyttjats på många håll inom kulturen, ett uppmärksammat sådant exempel är när denna världskonstnär använde sig av Inters ultras (Curva Nord) för att sjunga på sitt album. Vem är artisten?", a: "Kanye" },
+  { q: "Napoli har genom åren haft många vassa målskyttar men vem har gjort flest mål för dem genom tiderna?", a: "Mertens" },
+  { q: "Donnarumma debuterade för det italienska landslaget som väldigt ung. Vem tränade Italien vid den här tiden? (två möjliga rätta svar)", a: "Antonio Rocca (vänskapsdebuten mot Belgien) och Roberto Mancini (tävlingsdebuten)" },
+  { q: "Vilken tysk VM-hjälte tog FK Partizan till CL som tränare?", a: "Lothar Matthäus" },
+  { q: "1975 fanns för första gången en synlig matchtröjsleverantör på Malmö FFs hematröja, vem var leverantören?", a: "Adidas" },
+  { q: "Sedan 1975 har MFF (herr) haft 5 olika matchtröjsleverantörer, nämn minst 4 av dessa.", a: "Adidas, Puma, Tretorn, Admiral och Nike" },
+  { q: "Vem har skrivit IFK Göteborgs inmarschlåt \"Snart skiner Poseidon\"?", a: "Joel Alme" },
+  { q: "Malmö-låten \"Ingen himmel är så blå som min\" tar sin melodi från en annan skånsk klassiker, vad heter artisten eller låten?", a: "Edvard Persson - En liden hvid kanin" },
+  { q: "Hammarby-hymnen \"Just idag är jag stark\" är skriven av en stockholmsprofil som blev ett nationellt namn i samband med sin medverkan i en filmserie. Vad heter filmen/serien?", a: "Mods-serien (Dom kallar oss mods (1968), Ett anständigt liv (1979), Det sociala arvet (1993))" },
+  { q: "1974 gjorde Malmöiten Bo Widerberg en film om en 6-årig pojke som var så bra att han fick representera det svenska landslaget i fotboll. Vad heter filmen?", a: "Fimpen" },
+  { q: "VM 2018 hamnade \"Malmös nummer 21\" Jimmy Durmaz mitt i ett rasistiskt drev efter att Sverige släppt in en sen frisparksvariant. Vem var de 3 målskyttarna i matchen?", a: "Ola Toivonen, Marco Reus och Toni Kroos" },
+  { q: "Vad är det den Heleneholm SK-fostrade Malmö FF-spelaren Jasmin Sudic käkar och dricker enligt ramsan?", a: "Barn och fotogen" },
+  { q: "Vems är de bevingade orden? \"He didn't have the baby, did he? Unless he's breastfeeding he should be alright.\"", a: "Roy Keane om att Robbie Keane nyligen blivit pappa" },
+  { q: "Vems är de bevingade orden? \"Jag har varit gift två gånger. Det har gått åt helvete varje gång. Jag önskar er all lycka i världen...\"", a: "Glenn Hysén" },
+  { q: "Nämn en av spelarna som spelade i det kultförklarade TV-reality laget FC Z.", a: "Daniel Stjernlöf, Anders Hjelmberg, Joachim Almquist, Felix Gottvall, Farhad Rouhani, Robin Wiksander, Niklas Öjman, Joakim Dahlin, Per-Olof Johansson, Andreas Andersson, Johan Mickels, Per Svensson, Tore Kullgren, Matti Haapamäki, Kristoffer Andersson" },
+  { q: "Davide Astori gick tragiskt ur tiden på sitt hotellrum natten innan matchen mellan Udinese och Fiorentina, vilket år dog han?", a: "2018" },
+  { q: "Alla minns Asamoah Gyans straffmiss i avgörandet mot Uruguay i VM 2010. Men vem var uruguayanen som med en Panenka-chip satte den femte och avgörande straffen?", a: "Abreu" },
+  { q: "\"De tre tenorerna\" var en vass anfallstrio, vem ingick i denna trio?", a: "Edinson Cavani, Ezequiel Lavezzi och Marek Hamšík" },
+  { q: "VM 2030 har tre huvudvärdländer men matcher kommer att spelas i hela 6 länder. Nämn minst 4.", a: "Spanien, Portugal, Marocko, Uruguay, Argentina, Paraguay" },
+  { q: "Zlatan vann hela 10 guldbollar i rad innan sviten bröts, vem bröt sviten?", a: "Andreas Granqvist" },
+  { q: "Vem har fått i uppdrag att skriva Sveriges officiella VM-låt 2026?", a: "Thomas Stenström" },
+  { q: "Vems är de bevingade orden? \"When the seagulls follow the trawler, it is because they think sardines will be thrown into the sea. Thank you very much.\"", a: "Eric Cantona på presskonferens efter rättegången för kung-fu-sparken på supporten Matthew Simmons" },
+  { q: "Vems är de bevingade orden? Är du höger eller vänsterfotad? Vänster. Skjuter du inte straffar med högern? Jo. Varför? För att jag skjuter bättre med högern.", a: "Ousmane Dembélé" },
+  { q: "Under en period på 3 månader i början av 2020 krediterades denne kristne målvakt med att ha döpt fler människor i sin privata pool än han hade släppt in mål. Vem är målvakten?", a: "Alisson Becker" },
+  { q: "Jonathan Woodgate köptes loss av Real Madrid 2004 men fick vänta länge på sin debut på grund av skador. När han äntligen klev ut på planen 2005 levererade han ett minst sagt minnesvärt framträdande — vad hände?", a: "Han satte ett självmål OCH blev utvisad" },
+  { q: "Irländske mittfältaren Stephen Ireland hittade på en kreativ lögn för att slippa spela för landslaget 2007. Vad påstod han hade hänt?", a: "Han påstod att hans mormor hade dött — men hon levde." },
+  { q: "En domare i Vitryssland ledde en match 2008 där han under hela andra halvlek stod nästan helt stilla i mitten av planen. Varför?", a: "Han var packad" },
+  { q: "Kaka var den siste spelaren att vinna Ballon d'Or innan Messi och Ronaldo totalt dominerade priset många år framöver. Vilket år vann han?", a: "2007" },
+  { q: "Thierry Henry, Micah Richards och Jamie Carragher är tre av fotbollsvärldens mest underhållande TV-personligheter tillsammans. Vad heter programmet de syns i?", a: "UCL Today" },
+  { q: "Jari Litmanen är Finlands mest ikoniske fotbollsspelare genom tiderna, men han är inte landets bäste målskytt. Vem är det?", a: "Pukki" },
+  { q: "Jari Litmanen är Finlands genom tiderna mest ikoniske spelare och hade en imponerande karriär utomlands. Han spelade för 6 utländska klubbar – nämn 3 av dem.", a: "Ajax, Barcelona, Liverpool, Hansa Rostock, Malmö FF, Fulham" },
+  { q: "Hur många CL-titlar har Arsenal?", a: "0" },
+  { q: "Vilken säsong är Arsenals ikoniska \"The Invincibles\"-säsong?", a: "03/04" },
+  { q: "Rasmus Sandén var en duglig fotbollsspelare och är i vissa kretsar känd för sin magdans. Vad heter den amerikanska storfilmen om manliga strippor från 2012?", a: "Magic Mike" },
+  { q: "Green Street Hooligans är den kanske den mest ikoniska filmen som gjorts om fotbollskultur - lite i brist på annat. Huvudkaraktären spelas av skådespelaren som spelar Frodo i Sagan om ringen-trilogin. Vad heter han?", a: "Elijah Wood" },
+  { q: "Christian Abbiatti var en duglig målvakt, men inte mycket mer. Hans karriär efter fotbollen är nästan mer fräck - han är med och driver företag som Harley Davidson-återförsäljare i Milano. Vilket år grundades Harley Davidson? Svara i årtionde dvs \"2010-talet\"", a: "1903 i Milwaukee, Wisconsin" },
+  { q: "Vilken säsong gjorde Marcus Rosenberg sin proffsdebut i Malmö FF?", a: "2001" },
+  { q: "Niklas Skoog är en profil vi minns - från vilken stad i Sverige kommer Skoog?", a: "Göteborg" },
+  { q: "Nämn 1 av dom två amerikanska skådisarna som tagit över ägandeskapet och investerat i Wrexham AFC - som gjort stor succé på både fotbollsplanen och på tv-skärmen?", a: "Ryan Reynolds och Rob McElhenney" },
+  { q: "Moskva har 4 klubbar i den ryska högstaligan 2026. Nämn 3!", a: "CSKA Moscow, FC Spartak Moscow, FC Dynamo Moscow, FC Lokomotiv Moscow" },
+  { q: "Följande fråga – 30 sekunder: VM-finalen 2022 mellan Argentina och Frankrike slutade 3-3 efter förlängning. Nämn samtliga målskyttar under 90 min plus förlängningen samt en av Frankrikes straffsumpare.", a: "Målskyttar: Messi x2, Di Maria, Mbappe x3. Straffsumpare: Kingsley Coman & Tchouaméni" },
+  { q: "Följande fråga – 30 sekunder: Den legendariska CL-finalen 2005 mellan Liverpool och Milan slutade 3-3. Nämn samtliga målskyttar under ordinarie tid samt en av straffsumparna.", a: "Målskyttar: Maldini, Crespo x2, Gerrard, Alonso, Smicer. Straffsumpare: Serginho, Pirlo, Shevchenko, Riise" },
+  { q: "Följande fråga – 30 sekunder: Sveriges bronsmatch mot Bulgarien 1994 vanns med 4-0. Nämn minst 8 av de 11 startsspelarna.", a: "Ravelli, Nilsson, Andersson, Kåmark, Björklund, Mild, Schwarz, Ingesson, Brolin, Henke, K. Andersson" },
+  { q: "Följande fråga – 30 sekunder: Nämn minst 6 skytteligavinnare i Bundesliga sedan år 2000 som inte heter Harry Kane eller Robert Lewandowski.", a: "Martin Max, Sergej Barbarez, Ebbe Sand, Marcio Amoroso, Elber, Thomas Christiansen, Ailton, Marek Mintal, Miroslav Klose, Gekas, Luca Toni, Grafite, Dzeko, Mario Gomez, Huntelaar, Kiessling, Meier, Aubameyang, Füllkrog, Nkunku" },
+  { q: "Följande fråga – 30 sekunder: Rabbla upp alla Zlatans nio seniorklubbar samt en av ungdomsklubbarna.", a: "Senior: MFF, Ajax, Juventus, Inter, Milan, Barcelona, PSG, Man United, LA Galaxy. Ungdom: Balkan, Flagg, MBI" },
+  { q: "Följande fråga – 30 sekunder: Serie A på 90-talet var den mest profilstarka ligan i världen, mellan 1990 och 2000 fanns där 9 olika skytteligavinnare. Nämn minst 5 av dem.", a: "Van Basten, Vialli, Signori, Batistuta, Protti, Pippo, Bierhoff, Amoroso, Shevchenko" },
+];
+
+let queue = [];
+let history = [];
+let currentIdx = 0;
+let answerVisible = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function resetQuiz() {
+  queue = shuffle([...Array(allQA.length).keys()]);
+  history = [];
+  currentIdx = 0;
+  document.getElementById('done-msg').style.display = 'none';
+  document.getElementById('card').style.display = 'flex';
+  document.getElementById('hint').style.display = 'block';
+  document.getElementById('buttons').style.display = 'flex';
+  showQuestion(queue[0]);
+  updateUI();
+}
+
+function showQuestion(idx) {
+  const qa = allQA[idx];
+  document.getElementById('question').textContent = qa.q;
+  document.getElementById('answer').textContent = qa.a;
+  document.getElementById('answer-wrap').style.display = 'none';
+  document.getElementById('hint').textContent = 'Tryck på kortet för att se svaret';
+  answerVisible = false;
+}
+
+function toggleAnswer() {
+  answerVisible = !answerVisible;
+  document.getElementById('answer-wrap').style.display = answerVisible ? 'block' : 'none';
+  document.getElementById('hint').textContent = answerVisible ? '' : 'Tryck på kortet för att se svaret';
+}
+
+function nextQuestion() {
+  history.push(queue[currentIdx]);
+  currentIdx++;
+  if (currentIdx >= queue.length) {
+    document.getElementById('card').style.display = 'none';
+    document.getElementById('hint').style.display = 'none';
+    document.getElementById('buttons').style.display = 'none';
+    document.getElementById('done-msg').style.display = 'block';
+    return;
+  }
+  showQuestion(queue[currentIdx]);
+  updateUI();
+}
+
+function prevQuestion() {
+  if (history.length === 0) return;
+  const prev = history.pop();
+  currentIdx--;
+  showQuestion(prev);
+  updateUI();
+}
+
+function updateUI() {
+  const total = allQA.length;
+  const seen = currentIdx + 1;
+  document.getElementById('counter').textContent = `Fråga ${seen} av ${total}`;
+  document.getElementById('progress-fill').style.width = ((seen / total) * 100) + '%';
+  document.getElementById('btn-prev').disabled = history.length === 0;
+  document.getElementById('btn-prev').style.opacity = history.length === 0 ? '0.4' : '1';
+}
+
+resetQuiz();
+</script>
+</body>
+</html>
